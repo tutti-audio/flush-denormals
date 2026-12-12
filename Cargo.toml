@@ -1,0 +1,38 @@
+[package]
+name = "flush-denormals"
+version = "0.1.0"
+edition = "2024"
+# The pinned toolchain's minor (`rust-toolchain.toml`); the two move together.
+rust-version = "1.100"
+description = "Run a closure with denormal floats flushed to zero (FTZ/DAZ on x86_64, FZ on aarch64); a no-op elsewhere, including wasm32"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/tutti-audio/flush-denormals"
+keywords = ["denormal", "audio", "dsp", "float", "no-std"]
+categories = ["no-std", "multimedia::audio", "hardware-support"]
+exclude = [".github/", ".gitignore", "release-plz.toml", "rust-toolchain.toml"]
+
+[lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+
+# `cfg(docsrs)` (docs.rs) is set from outside the build.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(docsrs)'] }
+missing_docs = "warn"
+missing_debug_implementations = "deny"
+unreachable_pub = "deny"
+
+[lints.clippy]
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+debug_assert_with_mut_call = "warn"
+undocumented_unsafe_blocks = "deny"
+
+[dev-dependencies]
+# The allocation gate in `tests/no_alloc`.
+assert_no_alloc = { version = "1", default-features = false }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
