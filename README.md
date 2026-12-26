@@ -1,9 +1,7 @@
 # flush-denormals
 
-[![crates.io](https://img.shields.io/crates/v/flush-denormals.svg)](https://crates.io/crates/flush-denormals)
-[![docs.rs](https://docs.rs/flush-denormals/badge.svg)](https://docs.rs/flush-denormals)
 [![CI](https://github.com/tutti-audio/flush-denormals/actions/workflows/ci.yml/badge.svg)](https://github.com/tutti-audio/flush-denormals/actions/workflows/ci.yml)
-[![license](https://img.shields.io/crates/l/flush-denormals.svg)](#license)
+[![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 [![rust 1.100+](https://img.shields.io/badge/rust-1.100%2B-orange.svg)](https://github.com/tutti-audio/flush-denormals/blob/main/Cargo.toml)
 
 Stop very small numbers from slowing your audio code down.
@@ -20,9 +18,11 @@ The cause is *denormal* (or *subnormal*) numbers: floating-point numbers so clos
 
 ## Example
 
+Not yet on crates.io, so depend on the repository by commit:
+
 ```toml
 [dependencies]
-flush-denormals = "0.1"
+flush-denormals = { git = "https://github.com/tutti-audio/flush-denormals", rev = "<commit>" }
 ```
 
 ```rust
@@ -43,7 +43,7 @@ fn main() {
 }
 ```
 
-Needs Rust 1.100 or later. The [documentation](https://docs.rs/flush-denormals) says more.
+Needs Rust 1.100 or later. `cargo doc --open` in a clone shows the documentation.
 
 ## Soundness
 
