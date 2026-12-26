@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 # The pinned toolchain's minor (`rust-toolchain.toml`); the two move together.
 rust-version = "1.100"
-description = "Run a closure with denormal floats flushed to zero (FTZ/DAZ on x86_64, FZ on aarch64); a no-op elsewhere, including wasm32"
+description = "Stop very small numbers from slowing audio code: run a closure with denormals flushed to zero"
 readme = "README.md"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/tutti-audio/flush-denormals"

@@ -2,30 +2,48 @@
 
 [![crates.io](https://img.shields.io/crates/v/flush-denormals.svg)](https://crates.io/crates/flush-denormals)
 [![docs.rs](https://docs.rs/flush-denormals/badge.svg)](https://docs.rs/flush-denormals)
+[![CI](https://github.com/tutti-audio/flush-denormals/actions/workflows/ci.yml/badge.svg)](https://github.com/tutti-audio/flush-denormals/actions/workflows/ci.yml)
 [![license](https://img.shields.io/crates/l/flush-denormals.svg)](#license)
+[![rust 1.100+](https://img.shields.io/badge/rust-1.100%2B-orange.svg)](https://github.com/tutti-audio/flush-denormals/blob/main/Cargo.toml)
 
-Run a closure with denormal floats flushed to zero (FTZ/DAZ on x86_64, FZ on aarch64); a no-op elsewhere, including wasm32.
+Stop very small numbers from slowing your audio code down.
 
-`with_no_denormals(f)` sets the mode, runs `f`, and puts the FPU mode back when `f` returns or unwinds. Denormals cost tens of cycles per operation on some CPUs, so a decaying reverb tail or a settling filter can blow an audio block's budget long after it stopped being audible.
+A sound that fades away, such as the echo of a note in a reverb, can suddenly cost far more CPU just as it gets too quiet to hear. The program then misses its deadline and the sound crackles.
 
-- x86_64: FTZ and DAZ in MXCSR. aarch64: FZ in FPCR. Any other architecture: the closure just runs.
-- Calls nest, and the mode is restored by a scope-bound value the closure cannot reach.
-- It costs two register reads and two writes, with no allocation and no syscall. `no_std`.
+The cause is *denormal* (or *subnormal*) numbers: floating-point numbers so close to zero (below about `1.2e-38` for an `f32`) that they are stored in a special form. Some processors take tens of cycles per operation on them.
+
+`with_no_denormals(f)` sets the processor to use zero instead, runs `f`, and puts the setting back when `f` returns or panics.
+
+- Calls can be nested, and the code inside cannot leave the setting changed.
+- It costs one register read and two writes, with no allocation and no system call. `no_std`.
+- x86_64 (FTZ and DAZ in MXCSR) and aarch64 (FZ in FPCR). On any other architecture, wasm32 included, the closure just runs.
 
 ## Example
+
+```toml
+[dependencies]
+flush-denormals = "0.1"
+```
 
 ```rust
 use flush_denormals::with_no_denormals;
 
 fn audio_callback(buffer: &mut [f32]) {
     with_no_denormals(|| {
-        for s in buffer.iter_mut() {
-            *s *= 0.5;
+        for sample in buffer.iter_mut() {
+            *sample *= 0.5;
         }
     });
 }
-# audio_callback(&mut [1.0; 4]);
+
+fn main() {
+    let mut buffer = [1.0; 4];
+    audio_callback(&mut buffer);
+    assert_eq!(buffer, [0.5; 4]);
+}
 ```
+
+Needs Rust 1.100 or later. The [documentation](https://docs.rs/flush-denormals) says more.
 
 ## Soundness
 

@@ -1,11 +1,68 @@
-#![doc = include_str!("../README.md")]
+//! Stops very small numbers from slowing your audio code down.
+//!
+//! A sound that fades away, such as the echo of a note in a reverb, can suddenly cost far more CPU
+//! just as it gets too quiet to hear. The program then misses its deadline and the sound crackles.
+//!
+//! The cause is *denormal* numbers (also called *subnormal*). They are the floating-point numbers
+//! closer to zero than the smallest *normal* one, about `1.2e-38` for an `f32`
+//! ([`f32::MIN_POSITIVE`]). They are stored in a special form, and some processors take tens of
+//! cycles per operation on them. A value that is multiplied by less than one again and again, as an
+//! echo is, ends up among them.
+//!
+//! [`with_no_denormals`] runs your code with the processor set to use zero instead. This is called
+//! *flushing to zero*. Afterwards it puts the setting back.
+//!
+//! # Examples
+//!
+//! Wrap the work of an audio callback:
+//!
+//! ```
+//! use flush_denormals::with_no_denormals;
+//!
+//! fn audio_callback(buffer: &mut [f32]) {
+//!     with_no_denormals(|| {
+//!         for sample in buffer.iter_mut() {
+//!             *sample *= 0.5;
+//!         }
+//!     });
+//! }
+//! # audio_callback(&mut [1.0; 4]);
+//! ```
+//!
+//! Half of the smallest normal number is a denormal. Inside the call it becomes zero:
+//!
+//! ```
+//! use std::hint::black_box; // keeps the compiler from working the result out in advance
+//! use flush_denormals::with_no_denormals;
+//!
+//! let tiny = black_box(f32::MIN_POSITIVE);
+//! assert!((tiny / 2.0).is_subnormal());
+//!
+//! let flushed = with_no_denormals(|| black_box(black_box(tiny) / 2.0));
+//! # #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+//! assert_eq!(flushed, 0.0); // on x86_64 and aarch64
+//! ```
+//!
+//! # Platform-specific behavior
+//!
+//! * x86_64: sets the FTZ (flush to zero) and DAZ (denormals are zero) bits of the MXCSR register.
+//! * aarch64: sets the FZ bit of the FPCR register. FZ16, for half precision, is not set.
+//! * Every other architecture, wasm32 and 32-bit x86 included: the closure just runs.
+//!
+//! The crate is `no_std`.
+//!
+//! # Soundness
+//!
+//! Rust compiles float code on the assumption that denormals are kept, and this crate breaks that
+//! assumption for the length of the call. Read [the rules you take on](with_no_denormals#soundness)
+//! before you use it.
 //!
 //! # Safety
 //!
-//! The `unsafe` is the FPU control register's `asm!`, which has no safe spelling: it
-//! saves, sets and restores MXCSR or FPCR on the calling thread, one module per
-//! architecture. The function stays a safe `fn`; its `# Soundness` section says what
-//! it does and does not guarantee.
+//! The function is a safe `fn`. Inside it, the `unsafe` is the `asm!` that reads and writes the
+//! processor's floating-point control register (MXCSR or FPCR) of the calling thread. It has no
+//! safe spelling.
+
 #![cfg_attr(not(test), no_std)]
 
 use core::marker::PhantomData;
@@ -18,18 +75,22 @@ use core::marker::PhantomData;
 )]
 mod arch;
 
-/// Runs `f` with denormals flushed to zero and returns its result. The FPU
-/// mode in force before the call is restored when `f` returns and when it
-/// unwinds.
+/// Runs `f` with denormals flushed to zero, and returns its result.
 ///
-/// On x86_64 it sets FTZ and DAZ in MXCSR; on aarch64, FZ in FPCR. Calls
-/// nest: the inner call saves the outer's mode and restores it. On any other
-/// architecture it just calls `f`. It is `#[inline]` and costs two register
-/// reads and two writes, with no allocation and no syscall.
+/// The processor's previous setting is put back when `f` returns, and also when it panics.
 ///
-/// The mode is restored by a scope-bound value `f` cannot reach, so it cannot
-/// be forgotten, dropped out of order, or moved to another thread. Code in
-/// `f` that itself writes MXCSR or FPCR is undone on exit.
+/// Calls can be nested: the inner call saves the outer one's setting and restores it. The call is
+/// `#[inline]`. It costs one read and two writes of a processor register, with no allocation and no
+/// system call.
+///
+/// The setting cannot outlive the call. `f` has no way to reach the value that restores it, so it
+/// cannot be forgotten, dropped out of order or moved to another thread. If `f` writes MXCSR or
+/// FPCR itself, that is undone on exit.
+///
+/// # Platform-specific behavior
+///
+/// On x86_64 it sets FTZ and DAZ in MXCSR, and on aarch64 FZ in FPCR. On any other architecture it
+/// just calls `f`.
 ///
 /// # Soundness
 ///
@@ -74,6 +135,8 @@ mod arch;
 /// which Rust requires anyway.
 ///
 /// # Examples
+///
+/// The closure can return a value. Here it halves a buffer and returns the sum:
 ///
 /// ```
 /// use flush_denormals::with_no_denormals;
@@ -124,3 +187,7 @@ impl Drop for Restore {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
